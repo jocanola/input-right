@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { AccessToken, type AccessTokenOptions, type VideoGrant } from 'livekit-server-sdk';
+import { envVars } from '@/configs/env';
 
 // NOTE: you are expected to define the following environment variables in `.env.local`:
-const API_KEY = process.env.LIVEKIT_API_KEY;
-const API_SECRET = process.env.LIVEKIT_API_SECRET;
-const LIVEKIT_URL = process.env.LIVEKIT_URL;
+// const API_KEY = process.env.LIVEKIT_API_KEY;
+// const API_SECRET = process.env.LIVEKIT_API_SECRET;
+// const LIVEKIT_URL = process.env.LIVEKIT_URL;
 
 // don't cache the results
 export const revalidate = 0;
@@ -18,13 +19,13 @@ export type ConnectionDetails = {
 
 export async function GET() {
   try {
-    if (LIVEKIT_URL === undefined) {
+    if (envVars.LIVEKIT_URL === undefined) {
       throw new Error('LIVEKIT_URL is not defined');
     }
-    if (API_KEY === undefined) {
+    if (envVars.LIVEKIT_API_KEY === undefined) {
       throw new Error('LIVEKIT_API_KEY is not defined');
     }
-    if (API_SECRET === undefined) {
+    if (envVars.LIVEKIT_API_SECRET === undefined) {
       throw new Error('LIVEKIT_API_SECRET is not defined');
     }
 
@@ -39,7 +40,7 @@ export async function GET() {
 
     // Return connection details
     const data: ConnectionDetails = {
-      serverUrl: LIVEKIT_URL,
+      serverUrl: envVars.LIVEKIT_URL,
       roomName,
       participantToken: participantToken,
       participantName,
@@ -47,6 +48,8 @@ export async function GET() {
     const headers = new Headers({
       'Cache-Control': 'no-store',
     });
+
+    console.log({ data });
     return NextResponse.json(data, { headers });
   } catch (error) {
     if (error instanceof Error) {
@@ -56,11 +59,18 @@ export async function GET() {
   }
 }
 
-function createParticipantToken(userInfo: AccessTokenOptions, roomName: string) {
-  const at = new AccessToken(API_KEY, API_SECRET, {
-    ...userInfo,
-    ttl: '15m',
-  });
+async function createParticipantToken(userInfo: AccessTokenOptions, roomName: string) {
+  // if(!envVars.LIVEKIT_API_KEY || !envVars.LIVEKIT_API_SECRET){
+  //   throw new Error('LIVEKIT_API_KEY or LIVEKIT_API_SECRET is not defined');
+  // }
+  const at = new AccessToken(
+    envVars.LIVEKIT_API_KEY as string,
+    envVars.LIVEKIT_API_SECRET as string,
+    {
+      ...userInfo,
+      ttl: '15m',
+    }
+  );
   const grant: VideoGrant = {
     room: roomName,
     roomJoin: true,
@@ -69,5 +79,6 @@ function createParticipantToken(userInfo: AccessTokenOptions, roomName: string) 
     canSubscribe: true,
   };
   at.addGrant(grant);
-  return at.toJwt();
+  const token = await at.toJwt();
+  return token;
 }
